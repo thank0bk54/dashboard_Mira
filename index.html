@@ -186,6 +186,8 @@ tr:last-child td{border:0}
 .mbox input{font:inherit;font-size:16px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;min-height:44px}
 .mbox input:focus-visible{outline:3px solid #93c5fd;outline-offset:1px}
 .lerr{color:#b91c1c;font-size:14px;min-height:1em}
+.lok{color:#166534;background:#dcfce7;border-radius:10px;padding:10px 12px;font-size:14px;display:none}
+.lok.on{display:block}.lok code{font-size:15px;font-weight:700;background:#fff;padding:1px 6px;border-radius:4px}
 .mbox h3{font-size:15px;margin-top:6px}
 .acl{list-style:none;display:flex;flex-direction:column;gap:4px;margin-top:6px}
 .acl li{display:flex;justify-content:space-between;align-items:center;gap:1em;padding:6px 10px;background:var(--soft);border-radius:8px;font-size:14px}
@@ -202,6 +204,8 @@ tr:last-child td{border:0}
     <p id="upDesc">Kéo thả file .xlsx vào đây, hoặc bấm nút bên dưới. File được đọc ngay trên trình duyệt, không gửi lên máy chủ nào.</p>
     <p id="waitMsg" style="font-weight:600;color:var(--ink)"></p>
     <button class="btn pri" id="pick" type="button">Chọn file Excel</button>
+    <button class="btn" id="accBtn2" type="button" style="display:none;margin-left:.4em">Quản lý quyền xem</button>
+    <button class="btn" id="logout2" type="button" style="display:none;margin-left:.4em">Đăng xuất</button>
     <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
     <div class="spin"></div>
     <div class="e" id="uerr"></div>
@@ -218,17 +222,19 @@ tr:last-child td{border:0}
   <label>Email<input type="email" id="lemail" autocomplete="username" required></label>
   <label>Mật khẩu<input type="password" id="lpass" autocomplete="current-password" required></label>
   <div class="lerr" id="lerr"></div>
-  <div style="display:flex;gap:.6em;justify-content:flex-end"><button class="btn pri" type="submit">Đăng nhập</button></div>
+  <div style="display:flex;gap:.6em;justify-content:space-between;align-items:center"><button class="btn" type="button" id="lforgot" style="border:0;background:none;color:var(--mb);padding-left:0">Quên mật khẩu?</button><button class="btn pri" type="submit">Đăng nhập</button></div>
 </form></div>
 <div class="modal" id="acc"><div class="mbox" style="width:min(560px,100%);max-height:90vh;overflow:auto">
   <h2>Quản lý quyền xem</h2>
-  <p class="muted">Bước 1: tạo tài khoản (email + mật khẩu) trong Firebase Console › Authentication › Users. Bước 2: thêm đúng email đó vào đây.</p>
+  <p class="muted">Nhập email và mật khẩu để tạo tài khoản mới kèm quyền. Người đã có tài khoản thì để trống mật khẩu, tool chỉ cấp quyền.</p>
   <form id="accForm" style="display:flex;gap:.5em;flex-wrap:wrap;align-items:end">
-    <label style="flex:1 1 220px">Email<input type="email" id="accEmail" required></label>
+    <label style="flex:1 1 220px">Email<input type="email" id="accEmail" required autocomplete="off"></label>
+    <label style="flex:1 1 180px">Mật khẩu (tối thiểu 6 ký tự)<span style="display:flex;gap:.4em"><input type="text" id="accPass" autocomplete="new-password" placeholder="để trống nếu đã có tài khoản" style="flex:1;min-width:0"><button class="btn" type="button" id="accGen" title="Tạo mật khẩu ngẫu nhiên" style="min-height:44px">Tạo</button></span></label>
     <label>Quyền<select id="accKind" class="btn" style="min-height:44px"><option value="viewers">Người xem</option><option value="admins">Quản trị</option></select></label>
     <button class="btn pri" type="submit" style="min-height:44px">Thêm</button>
   </form>
   <div class="lerr" id="accErr"></div>
+  <div class="lok" id="accOk"></div>
   <div id="accList"></div>
   <div style="display:flex;justify-content:flex-end"><button class="btn" type="button" id="accClose">Đóng</button></div>
 </div></div>
@@ -1069,7 +1075,8 @@ function applyRole() {
   const up = !SHARED || isAdmin;
   ['reload', 'pick'].forEach(id => $(id).style.display = up ? '' : 'none');
   $('dropInfo').style.display = up ? '' : 'none';
-  $('accBtn').style.display = SHARED && isAdmin ? '' : 'none';
+  $('accBtn').style.display = $('accBtn2').style.display = SHARED && isAdmin ? '' : 'none';
+  $('logout2').style.display = SHARED && user ? '' : 'none';
   $('who').style.display = $('logout').style.display = SHARED && user ? '' : 'none';
   if (SHARED) {
     $('upTitle').textContent = isAdmin ? 'Tải file Excel để cập nhật dashboard' : 'Dashboard bán hàng';
@@ -1116,7 +1123,7 @@ function initShared() {
 }
 $('lform').onsubmit = async e => {
   e.preventDefault();
-  $('lerr').textContent = '';
+  $('lerr').textContent = ''; $('lerr').style.color = '';
   try { await fauth.signInWithEmailAndPassword($('lemail').value.trim(), $('lpass').value); $('lpass').value = ''; }
   catch (x) { $('lerr').textContent = 'Đăng nhập không thành công: ' + (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(x.code) ? 'sai email hoặc mật khẩu' : x.message); }
 };
@@ -1130,19 +1137,64 @@ async function loadAccess() {
   const v = (await fdb.ref(ACCESS()).once('value')).val() || {};
   const list = (kind, label) => {
     const ks = Object.keys(v[kind] || {}).filter(k => v[kind][k]).sort();
-    return `<h3>${label} <span class="muted">(${ks.length})</span></h3><ul class="acl">${ks.map(k => `<li><span>${esc(keyEmail(k))}</span>${user && emailKey(user.email) === k && kind === 'admins' ? '<em class="muted">bạn</em>' : `<button class="btn" type="button" data-del="${kind}/${esc(k)}">Xoá</button>`}</li>`).join('') || '<li class="muted">Chưa có ai</li>'}</ul>`;
+    return `<h3>${label} <span class="muted">(${ks.length})</span></h3><ul class="acl">${ks.map(k => `<li><span>${esc(keyEmail(k))}</span>${user && emailKey(user.email) === k && kind === 'admins' ? '<em class="muted">bạn</em>' : `<span style="display:flex;gap:.4em"><button class="btn" type="button" data-reset="${esc(keyEmail(k))}" title="Gửi email để người dùng tự đặt lại mật khẩu">Đặt lại mật khẩu</button><button class="btn" type="button" data-del="${kind}/${esc(k)}">Xoá</button></span>`}</li>`).join('') || '<li class="muted">Chưa có ai</li>'}</ul>`;
   };
   $('accList').innerHTML = list('viewers', 'Người xem') + list('admins', 'Quản trị (xem + tải dữ liệu + cấp quyền)');
   $('accList').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { await fdb.ref(ACCESS() + '/' + b.dataset.del).remove(); loadAccess(); });
+  $('accList').querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => {
+    accMsg('', '');
+    try { await fauth.sendPasswordResetEmail(b.dataset.reset); accMsg('', `Đã gửi email đặt lại mật khẩu tới <b>${esc(b.dataset.reset)}</b>. Người dùng mở email và làm theo hướng dẫn.`); }
+    catch (x) { accMsg(x.code === 'auth/user-not-found' ? 'Email này chưa có tài khoản. Hãy nhập lại email kèm mật khẩu và bấm Thêm để tạo.' : 'Không gửi được: ' + x.message); }
+  });
 }
-$('accBtn').onclick = () => { $('acc').classList.add('on'); $('accErr').textContent = ''; loadAccess().catch(e => $('accErr').textContent = e.message); };
+$('accBtn2').onclick = () => $('accBtn').onclick();
+$('logout2').onclick = () => $('logout').onclick();
+$('accBtn').onclick = () => { $('acc').classList.add('on'); accMsg('', ''); loadAccess().catch(e => accMsg(e.message)); };
 $('accClose').onclick = () => $('acc').classList.remove('on');
+function accMsg(err, ok) { $('accErr').textContent = err || ''; $('accOk').innerHTML = ok || ''; $('accOk').classList.toggle('on', !!ok); }
+let creatorApp = null;
+// Tạo tài khoản bằng một phiên Firebase phụ để quản trị không bị đăng xuất
+async function createAccount(email, pass) {
+  if (!creatorApp) creatorApp = firebase.initializeApp(FIREBASE_CONFIG, 'tao-tai-khoan');
+  const a = creatorApp.auth();
+  await a.createUserWithEmailAndPassword(email, pass);
+  try { await a.signOut(); } catch (e) {}
+}
+$('accGen').onclick = () => {
+  const cs = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const r = crypto.getRandomValues(new Uint32Array(10));
+  $('accPass').value = Array.from(r, x => cs[x % cs.length]).join('');
+};
 $('accForm').onsubmit = async e => {
   e.preventDefault();
-  const em = $('accEmail').value.trim(), kind = $('accKind').value;
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { $('accErr').textContent = 'Email không hợp lệ'; return; }
-  try { await fdb.ref(ACCESS() + '/' + kind + '/' + emailKey(em)).set(true); $('accEmail').value = ''; $('accErr').textContent = ''; loadAccess(); }
-  catch (x) { $('accErr').textContent = x.message; }
+  const em = $('accEmail').value.trim().toLowerCase(), pw = $('accPass').value, kind = $('accKind').value;
+  accMsg('', '');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { accMsg('Email không hợp lệ'); return; }
+  if (pw && pw.length < 6) { accMsg('Mật khẩu tối thiểu 6 ký tự'); return; }
+  const btn = $('accForm').querySelector('button[type=submit]'); btn.disabled = true;
+  let note = '';
+  try {
+    if (pw) {
+      try { await createAccount(em, pw); note = `Đã tạo tài khoản <b>${esc(em)}</b> với mật khẩu <code>${esc(pw)}</code>. Hãy gửi thông tin này cho người dùng.`; }
+      catch (x) {
+        if (x.code === 'auth/email-already-in-use') note = `Email <b>${esc(em)}</b> đã có tài khoản từ trước nên mật khẩu không đổi; chỉ cấp thêm quyền. Cần đổi mật khẩu thì bấm "Đặt lại mật khẩu".`;
+        else if (x.code === 'auth/weak-password') { accMsg('Mật khẩu quá yếu, cần tối thiểu 6 ký tự'); return; }
+        else if (x.code === 'auth/operation-not-allowed' || x.code === 'auth/admin-restricted-operation') { accMsg('Firebase đang tắt chức năng tạo tài khoản. Bật lại trong Authentication › Settings › User actions (Enable create), hoặc tạo tài khoản trong Firebase Console.'); return; }
+        else { accMsg('Không tạo được tài khoản: ' + x.message); return; }
+      }
+    } else note = `Đã cấp quyền cho <b>${esc(em)}</b>. Nếu người này chưa có tài khoản, hãy nhập lại email kèm mật khẩu để tạo.`;
+    await fdb.ref(ACCESS() + '/' + kind + '/' + emailKey(em)).set(true);
+    $('accEmail').value = ''; $('accPass').value = '';
+    accMsg('', note);
+    loadAccess();
+  } catch (x) { accMsg(x.message); }
+  finally { btn.disabled = false; }
+};
+$('lforgot').onclick = async () => {
+  const em = $('lemail').value.trim();
+  if (!em) { $('lerr').textContent = 'Nhập email của bạn vào ô Email rồi bấm lại "Quên mật khẩu?"'; return; }
+  try { await fauth.sendPasswordResetEmail(em); $('lerr').style.color = '#166534'; $('lerr').textContent = 'Đã gửi email đặt lại mật khẩu (nếu email có tài khoản). Kiểm tra cả hộp thư Spam.'; }
+  catch (x) { $('lerr').style.color = ''; $('lerr').textContent = 'Không gửi được: ' + x.message; }
 };
 
 function pickFile() { $('file').click(); }
