@@ -314,7 +314,7 @@ tr:last-child td{border:0}
     <section class="slide" data-title="Đội ngũ bán hàng: thực hiện so với chỉ tiêu tháng" style="grid-template-rows:auto minmax(0,1fr)">
       <div class="asmgrid" id="asm"></div>
       <div class="card">
-        <div class="ctitle">Nhân viên bán hàng (SR / CTV) và giám sát SS (số cả nhóm) <span id="s4sub"></span></div>
+        <div class="ctitle">Nhân viên bán hàng và giám sát (giám sát tính số cả nhóm) <span id="s4sub"></span></div>
         <div class="staff" id="staff"></div>
       </div>
     </section>
@@ -370,7 +370,7 @@ const CONFIG = {
   // Vùng: mã trong cột "Mã NV" của sheet Target + cột giá trị dùng trong Data (giống sheet Xu ly du lieu)
   REGIONS: [
     { code: 'MB', name: 'Miền Bắc', targetId: '16233', valueCol: 'Doanh thu thực hiện' },
-    { code: 'MN', name: 'Miền Nam', targetId: '16251', valueCol: 'Doanh số' }
+    { code: 'MN', name: 'Miền Nam', targetId: '16251', valueCol: 'Doanh thu thực hiện' }
   ],
   TOTAL: { code: 'TQ', name: 'Toàn quốc' },
   EXCLUDE_LOAI: 'DACTHU_PH8',         // Bỏ các dòng có cột "Loại" = giá trị này khi tính KPI vùng
@@ -885,7 +885,7 @@ function render4(d, a) {
   $('staff').style.gridTemplateRows = `repeat(${per}, auto)`;
   $('staff').style.gridAutoFlow = 'column';
   $('staff').innerHTML = t.staff.map((x, i) => `<div class="st"><span class="rk"><span style="${i < 3 ? 'background:var(--tq);color:#fff' : ''}">${i + 1}</span></span>
-      <span class="nm" title="${esc(x.name)}">${esc(x.name)}<span class="tag">${esc(x.lv)}${x.isSS ? ' · nhóm ' + (x.members + 1) + ' người' : ''}</span><small>${x.isSS && x.members ? `Tự bán ${short(x.own)} + nhân viên ${short(x.team)} = <b>${short(x.actual)}</b> / kế hoạch ${short(x.plan)}` : `<b>${short(x.actual)}</b> / kế hoạch ${short(x.plan)}`}</small></span>
+      <span class="nm" title="${esc(x.name)}">${esc(x.name)}${x.isSS && x.members ? '<span class="tag">Nhóm ' + (x.members + 1) + ' người</span>' : ''}<small>${x.isSS && x.members ? `Tự bán ${short(x.own)} + nhân viên ${short(x.team)} = <b>${short(x.actual)}</b> / kế hoạch ${short(x.plan)}` : `<b>${short(x.actual)}</b> / kế hoạch ${short(x.plan)}`}</small></span>
       <span class="bar" style="--c:${tone(x.pct, tp)}"><b style="width:${Math.min(100, (x.pct || 0) * 100)}%"></b>${tp != null ? `<s style="left:${tp * 100}%"></s>` : ''}</span>
       <span class="p" style="color:${tone(x.pct, tp)}">${pct(x.pct)}</span></div>`).join('');
 }
@@ -972,7 +972,30 @@ addEventListener('keydown', e => {
 
 /* ---------- Dữ liệu ---------- */
 let SRC = null, ROWS = null;
-const SHEETS = ['Data', 'Target', 'Refer', 'INFO_KH', 'INFO_NV', 'Mo moi', 'Dashboard'];
+const SHEETS = ['Data', 'Target', 'Refer', 'INFO_KH', 'INFO_NV', 'Mo moi', 'Dashboard', 'Xu ly du lieu'];
+// Đọc cấu hình vùng từ sheet "Xu ly du lieu", mục 1: cột A = tên cột giá trị trong Data, cột B = mã chỉ tiêu (Target), cột C = vùng
+function readRegionCfg(rows) {
+  if (!rows) return null;
+  const T = v => String(v == null ? '' : v).trim();
+  const h = rows.findIndex(r => r && /^1\.\s*Thực hiện - kế hoạch tháng/i.test(T(r[0])));
+  if (h < 0) return null;
+  const out = [];
+  for (let i = h + 1; i < rows.length && i < h + 12; i++) {
+    const r = rows[i] || [];
+    if (/^2\./.test(T(r[0]))) break;
+    const col = T(r[0]), id = T(r[1]), code = T(r[2]);
+    if (col && id && code && code !== 'TQ') out.push({ code: code, valueCol: col, targetId: id });
+  }
+  return out.length ? out : null;
+}
+// Cấu hình dùng cho file đang xem: ưu tiên theo sheet "Xu ly du lieu", thiếu thì dùng mặc định
+function cfgFor(src) {
+  const H = (src && src.data && src.data[0] || []).map(v => String(v == null ? '' : v).trim());
+  const rg = src && src.regions;
+  if (!rg || !rg.length || !rg.every(g => H.indexOf(g.valueCol) >= 0)) return CONFIG;
+  const base = {}; CONFIG.REGIONS.forEach(g => base[g.code] = g);
+  return Object.assign({}, CONFIG, { REGIONS: rg.map(g => ({ code: g.code, name: (base[g.code] && base[g.code].name) || (CONFIG.REGION_NAMES && CONFIG.REGION_NAMES[g.code]) || g.code, targetId: g.targetId, valueCol: g.valueCol })) });
+}
 // Chỉ giữ các cột dashboard cần dùng (bỏ thông tin nhạy cảm như CCCD, tài khoản ngân hàng trong INFO_KH)
 const KEEP = {
   data: ['Tháng', 'Ngày', 'Số', 'Mã KH', 'TÊN KH', 'Mã sản phẩm', 'TÊN SẢN PHẨM', 'Số lượng (quy thùng)', 'KHU VỰC', 'TỈNH/TP', 'KÊNH_MIRA',
@@ -998,7 +1021,8 @@ function compactSrc(src) {
   const T = v => String(v == null ? '' : v).trim();
   const th = (src.target || []).findIndex(r => r && r.map(T).indexOf('Mã NV') >= 0);
   return {
-    data: pickCols(src.data, KEEP.data),
+    data: pickCols(src.data, KEEP.data.concat((src.regions || []).map(g => g.valueCol).filter(c => KEEP.data.indexOf(c) < 0))),
+    regions: src.regions || null,
     target: th >= 0 ? src.target.slice(th).map(r => r.map(normCell)) : src.target,
     refer: pickCols(src.refer, KEEP.refer), kh: pickCols(src.kh, KEEP.kh), nv: pickCols(src.nv, KEEP.nv), momoi: pickCols(src.momoi, KEEP.momoi),
     month: src.month, fileName: src.fileName, loadedAt: src.loadedAt
@@ -1014,18 +1038,19 @@ function readWorkbook(buf) {
   let month = '';
   const ds = find('Dashboard');
   if (ds) { const c = wb.Sheets[ds]['C2']; if (c) month = c.w || String(c.v || ''); }
-  return { data, target, refer: rows('Refer'), kh: rows('INFO_KH'), momoi: rows('Mo moi'), nv: rows('INFO_NV'), month };
+  return { data, target, refer: rows('Refer'), kh: rows('INFO_KH'), momoi: rows('Mo moi'), nv: rows('INFO_NV'), regions: readRegionCfg(rows('Xu ly du lieu')), month };
 }
 function show(month) {
-  const d = buildDashboard_(Object.assign({}, SRC, { month: month || SRC.month }), CONFIG);
-  const a = analyzeMore_(SRC, ROWS, d.month, CONFIG, new Date());
+  const C = cfgFor(SRC);
+  const d = buildDashboard_(Object.assign({}, SRC, { month: month || SRC.month }), C);
+  const a = analyzeMore_(SRC, ROWS, d.month, C, new Date());
   $('sSub').textContent = mLabel(d.month) + (a.progress.isCur ? ` · dữ liệu đến ngày ${a.progress.lastDay}/${parseM(d.month).m} (${pct(a.progress.ratio)} thời gian tháng)` : ' · đủ tháng') + ' · tải file lúc ' + SRC.loadedAt;
   $('fname').textContent = SRC.fileName; $('fname').title = SRC.fileName + (SRC.uploadedBy ? ' — người tải: ' + SRC.uploadedBy : '');
   $('monthSel').value = d.month;
   [render1, render2, render3, render4, render5, render6].forEach((f, i) => { try { f(d, a); } catch (e) { console.error('Màn hình ' + (i + 1), e); } });
 }
 function useSource(src, keep) {
-  const rows = prepRows_(src, CONFIG);
+  const rows = prepRows_(src, cfgFor(src));
   const ms = [...new Set(rows.map(r => r.m))].sort().reverse();
   if (!ms.length) throw new Error('Cột "Tháng" trong sheet Data không có giá trị dạng 2026T11.');
   SRC = src; ROWS = rows;
