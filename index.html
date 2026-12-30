@@ -50,9 +50,7 @@ window.FIREBASE_PATH = 'dashboardTV';   // nhánh lưu dữ liệu trong Realtim
 html,body{height:100%;background:var(--bg);color:var(--ink);font-family:'Be Vietnam Pro',system-ui,sans-serif;overflow:hidden}
 .shell{height:100vh;display:flex;flex-direction:column;gap:var(--gap);padding:var(--gap) calc(var(--gap)*1.4)}
 header{display:flex;align-items:center;gap:var(--gap);background:var(--card);border-radius:var(--r);padding:clamp(8px,.6vw,12px) clamp(12px,1vw,20px);box-shadow:0 1px 3px rgba(15,23,42,.06);position:relative;overflow:hidden}
-.logo{display:flex;align-items:center;gap:.6em;font-weight:800;font-size:clamp(14px,1.1vw,22px);white-space:nowrap}
-.logo i{width:1.7em;height:1.7em;border-radius:.4em;background:var(--tq);display:grid;place-items:center;flex:none}
-.logo i::before{content:"";width:.8em;height:.55em;border-top:2px solid #fff;border-bottom:2px solid #fff;background:linear-gradient(#fff,#fff) center/100% 2px no-repeat}
+.logo{display:block;flex:none;height:clamp(28px,2.6vw,56px);width:auto}
 .htitle{flex:1;text-align:center;line-height:1.2}
 .htitle b{display:block;font-size:clamp(15px,1.2vw,24px);font-weight:800;text-transform:uppercase;letter-spacing:.02em}
 .htitle span{font-size:var(--f-xs);color:var(--muted);font-weight:600}
@@ -242,7 +240,7 @@ tr:last-child td{border:0}
 
 <div class="shell">
   <header>
-    <div class="logo"><i></i>TỔNG QUAN</div>
+    <svg class="logo" viewBox="0 0 1416 359" role="img" aria-label="Mira"><path fill="#db3128" fill-rule="evenodd" d="M39 354C22 350 7 335 5 318C4 308 4 194 5 174C6 156 12 130 17 119C19 115 20 112 20 111C20 107 34 84 44 71C67 43 100 19 129 11C134 10 142 8 146 7C156 4 203 3 214 6C229 10 243 14 249 17C252 18 256 20 257 21C258 21 262 23 266 25C284 36 294 43 305 54C314 63 317 63 325 55C336 44 353 32 368 24C384 16 391 13 417 6C438 1 480 4 508 13C563 32 608 84 623 146L626 162L626 243L626 323L623 330C608 358 576 363 554 341C543 329 544 333 543 247C542 154 542 151 526 128C482 63 385 78 361 155L358 166L357 246C356 337 357 328 347 340C328 361 297 359 281 335C274 326 275 330 274 246C273 159 273 158 262 137C225 69 131 71 97 141C89 158 89 160 88 248C87 324 87 324 85 329C78 346 56 358 39 354ZM697 353C683 349 673 339 668 327C666 322 665 88 667 84C669 80 672 80 679 86C686 91 688 92 698 94C711 97 726 94 737 85C744 79 746 79 748 82C750 85 751 306 749 318C745 343 719 361 697 353ZM848 354C835 351 824 342 819 332C813 320 813 326 813 176L814 38L817 30C829 2 865 -5 885 16C896 27 898 37 898 62C897 80 898 87 900 87C904 87 905 85 910 75C932 31 978 3 1026 5C1077 8 1089 76 1042 93C1037 95 1031 95 1020 96C963 99 933 109 908 132C897 142 899 132 898 232C897 332 898 328 887 341C877 351 859 357 848 354ZM1214 353C1199 351 1182 347 1176 344C1172 343 1167 341 1164 340C1139 331 1107 304 1088 276C1083 270 1069 242 1069 240C1069 240 1067 234 1065 227C1057 200 1057 159 1065 130C1102 9 1248 -36 1347 43C1366 59 1391 91 1396 108C1397 110 1398 114 1400 116C1401 118 1404 128 1406 137C1412 160 1412 170 1412 269C1412 350 1412 350 1409 353C1405 355 1230 356 1214 353ZM1325 269C1329 265 1329 181 1325 161C1314 102 1244 69 1192 98C1111 143 1135 261 1226 270C1228 271 1250 271 1276 271C1322 271 1322 271 1325 269ZM695 85C691 84 687 82 685 81C684 79 681 77 680 76C666 68 662 39 672 24C683 7 691 4 722 4C745 4 747 4 749 9C752 17 750 56 746 62C743 68 739 74 736 76C734 77 731 80 729 81C723 87 708 88 695 85Z"/></svg>
     <div class="htitle"><b id="sTitle"></b><span id="sSub"></span></div>
     <div class="tools">
       <div class="dots" id="dots"></div>
